@@ -1,4 +1,4 @@
-# Autonomous short-form video pipeline
+# Autonomous short-form video pipeline (Clipping)
 
 [![tests](https://github.com/SiahJJ/short-form-video-pipeline/actions/workflows/tests.yml/badge.svg)](https://github.com/SiahJJ/short-form-video-pipeline/actions/workflows/tests.yml)
 
