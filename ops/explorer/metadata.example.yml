@@ -1,0 +1,66 @@
+# A read-only "what's working" dashboard over the tracker's SQLite file, with Datasette + datasette-dashboards.
+#   python -m venv .venv-explorer && .venv-explorer/bin/pip install datasette datasette-dashboards
+#   datasette serve explorer.db --metadata metadata.yml --host 127.0.0.1 --port 8791 --setting allow_download off
+#   tailscale serve --bg --https=8444 http://127.0.0.1:8791        # tailnet-only, never Funnel
+#
+# Gotchas (each cost an iteration):
+#   * library: vega-lite  - NOT "vega" (that one is a raw Vega spec; a vega-lite spec under it draws nothing, silently)
+#   * every row of `layout` needs the same number of columns - repeat an id to make a card wider
+#   * give tall charts an explicit `height`; do not set `width` (the plugin sets it, and a clash gives NaN)
+title: Traction explorer
+description: Views vs the platform median, by creator and topic. Read-only.
+databases:
+  explorer:
+    queries:
+      best_recent_posts:
+        title: Best posts, last 14 days
+        sql: >-
+          SELECT creator, platform, title, views, views_vs_median_pct FROM post_results
+          WHERE posted_at >= date('now', '-14 day') ORDER BY lift DESC LIMIT 40
+plugins:
+  datasette-dashboards:
+    traction:
+      title: Traction
+      layout:
+        - [kpi-posts, kpi-posts, kpi-creators, kpi-creators]
+        - [creators-lift, creators-lift, niche-lift, niche-lift]
+      charts:
+        kpi-posts:
+          title: Posts with results
+          db: explorer
+          query: SELECT count(*) AS n FROM post_results
+          library: metric
+          display: {field: n}
+        kpi-creators:
+          title: Creators with 10+ posts
+          db: explorer
+          query: SELECT count(*) AS n FROM creator_stats WHERE posts >= 10
+          library: metric
+          display: {field: n}
+        creators-lift:
+          title: Creators - views vs median
+          db: explorer
+          query: >-
+            SELECT creator, views_vs_median_pct AS pct, tier FROM creator_stats WHERE posts >= 10
+            ORDER BY shrunk_lift DESC LIMIT 25
+          library: vega-lite
+          display:
+            height: 470
+            mark: {type: bar, tooltip: true}
+            encoding:
+              y: {field: creator, type: nominal, sort: "-x", title: null}
+              x: {field: pct, type: quantitative, title: "% vs median"}
+              color: {field: tier, type: nominal}
+        niche-lift:
+          title: Topics - views vs median
+          db: explorer
+          query: >-
+            SELECT value AS niche, views_vs_median_pct AS pct FROM factor_lifts
+            WHERE factor = 'niche' AND posts >= 5 ORDER BY shrunk_lift DESC
+          library: vega-lite
+          display:
+            height: 300
+            mark: {type: bar, tooltip: true}
+            encoding:
+              y: {field: niche, type: nominal, sort: "-x", title: null}
+              x: {field: pct, type: quantitative, title: "% vs median"}
